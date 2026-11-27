@@ -1,0 +1,9 @@
+{
+	"name": "unitclusters",
+	"version": "1.0.0",
+	"label": "Unit Clusters",
+	"url": "",
+	"description": "Shows ground rings and unit-count badges around groups of 3+ units so you can see how big an approaching army is. Works on enemies and allies, is fog-of-war correct, and is multiplayer-safe (client-only).",
+	"dependencies": ["0ad=0.28.0"],
+	"ignoreInCompatibilityChecks": true
+}

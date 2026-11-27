@@ -1,0 +1,34 @@
+[
+	{
+		"label": "Unit Clusters",
+		"tooltip": "Show ground rings and count badges around groups of units.",
+		"options":
+		[
+			{
+				"type": "boolean",
+				"label": "Show unit clusters",
+				"tooltip": "Show a ring and a unit-count badge around groups of units that are close together. Great for seeing how big an approaching army is.",
+				"config": "unitclusters.show",
+				"val": true
+			},
+			{
+				"type": "slider",
+				"label": "Minimum cluster size",
+				"tooltip": "Only show a cluster if it has at least this many units.",
+				"config": "unitclusters.mincount",
+				"min": 2,
+				"max": 50,
+				"val": 5
+			},
+			{
+				"type": "slider",
+				"label": "Cluster distance",
+				"tooltip": "How far apart (in world units) two units may be and still link into one cluster. Greedy: nearby groups within this distance of a cluster member get merged in. Raise this to pull in more surrounding units into a single cluster.",
+				"config": "unitclusters.radius",
+				"min": 3,
+				"max": 40,
+				"val": 20
+			}
+		]
+	}
+]

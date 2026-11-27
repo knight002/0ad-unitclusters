@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Entity>
+  <Position>
+    <Altitude>0</Altitude>
+    <Anchor>upright</Anchor>
+    <Floating>false</Floating>
+    <FloatDepth>0</FloatDepth>
+    <TurnRate>6</TurnRate>
+  </Position>
+  <Ownership/>
+  <Visibility>
+    <RetainInFog>true</RetainInFog>
+    <AlwaysVisible>true</AlwaysVisible>
+    <Corpse>false</Corpse>
+    <Preview>false</Preview>
+  </Visibility>
+  <Vision>
+    <Range>0</Range>
+  </Vision>
+  <RangeOverlayRenderer/>
+  <OverlayRenderer/>
+</Entity>

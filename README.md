@@ -1,0 +1,88 @@
+# Unit Clusters
+
+A [0 A.D.](https://play0ad.org) mod (target **0.28.0**) that draws a ground ring
+around a cluster of units and floats a unit-count badge above it, so you can
+instantly gauge how big an approaching army is — allies or enemies alike.
+
+```
+                [  110  ]        <- count badge (nearest 10, rounded down)
+              .------------.
+             /              \
+            |  50+ units    |   <- ring, tinted by the owning player's color
+             \              /
+              '------------'
+```
+
+## Features
+
+- **Cluster ring** — a ground ring that truly encapsulates every unit in the
+  group (sized from the group's actual spread, not a count guess).
+- **Count badge** — a large billboard above the cluster showing the size.
+  Values are 20→200 in steps of 10 and the count is **rounded down** to the
+  nearest 10 (e.g. 117 → 110, 25 → 20).
+- **Fog-of-war correct** — only units the local player can actually *see* are
+  clustered; true positions of fogged units are never sent to the client.
+- **Multiplayer-safe** — markers are *client-local* entities (the same mechanism
+  as the vanilla target marker / placement preview), so there is **zero network
+  traffic** and no shared state.
+- **Per-player** — units are only ever linked across the same owner, so two
+  armies clashing on one spot show as two separate rings, each in its own
+  player color.
+- **Toggles & live options** in the in-game Options page.
+
+## How it works
+
+All clustering runs **server-side, per player**:
+
+1. Gather every entity the player can see
+   (`RangeManager.GetLosVisibility(ent, player) == "visible"`), is owned by a
+   real player, and is a military unit (`Melee` / `Ranged` / `Siege` / `Ship` /
+   `Champion` / `Hero`).
+2. **Greedy single-linkage clustering** with union-find: any two units of the
+   *same owner* within the *cluster distance* are linked; a cluster is a whole
+   connected group. This is deliberately greedy — nearby sub-groups that touch
+   the main group get merged into one cluster instead of splitting.
+3. A cluster is kept only if it has at least the *minimum cluster size*. Its
+   center is the mean of its members; the ring radius covers its bounding box
+   with a small margin.
+4. The client then places one **local marker entity** per cluster (ring + badge)
+   via `Engine.AddLocalEntity("special/unitcluster_marker")` and reconciles them
+   each ~350 ms tick.
+
+The mod extends the stock `GuiInterface` component and reuses the standard
+`exposedFunctions` gate, exactly like the rally points / status bars.
+
+## Settings (in-game: Options → Unit Clusters)
+
+| Setting             | Config                  | Range     | Default | Description |
+|---------------------|-------------------------|-----------|---------|-------------|
+| Show unit clusters  | `unitclusters.show`     | on/off    | on  | Master toggle. |
+| Minimum cluster size| `unitclusters.mincount` | 2–50      | 5   | Only show a cluster with at least this many units. |
+| Cluster distance    | `unitclusters.radius`   | 3–40      | 20  | How far apart two units may be and still link into one cluster. |
+
+Defaults are what `options~unitclusters.json` writes on first run; the
+in-code fallbacks (used if the value is missing) are 5 and 8.
+
+There is also a global hotkey `session.unitclusters.toggle` to turn the feature
+on/off live.
+
+## Files
+
+```
+mod.json
+art/textures/selection/cluster/number_20.png  ...  number_200.png
+simulation/templates/special/unitcluster_marker.xml
+simulation/components/GuiInterface~unitclusters.js
+gui/session/session~unitclusters.js
+gui/options/options~unitclusters.js
+gui/options/options~unitclusters.json
+```
+
+## Notes / gotchas
+
+- Badge textures **must be power-of-two** (128×128 here); 0 A.D. rejects the
+  DDS conversion otherwise and shows a gray square.
+- The ring texture path resolves **relative to `art/textures/selection/`**, so
+  it is passed as `outline_border.png`, not the full path.
+- The count badge is always white for readability; the *ring* color (owner
+  tint) is what conveys friend/foe.
