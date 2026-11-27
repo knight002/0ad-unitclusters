@@ -206,75 +206,155 @@
 	}
 
 	/**
-	 * Reconcile the client-local marker entities with the cluster list.
+	 * Render one marker entity (owner, position, ring, badge) from a cluster.
 	 */
-	function ucApply(player, clusters)
+	function ucRenderMarker(ent, cluster)
+	{
+		var cmpOwnership = Engine.QueryInterface(ent, IID_Ownership);
+		if (cmpOwnership)
+			cmpOwnership.SetOwner(cluster.owner);
+
+		var cmpPosition = Engine.QueryInterface(ent, IID_Position);
+		if (cmpPosition)
+			cmpPosition.JumpTo(cluster.x, cluster.z);
+
+		var radius = Math.max(3.0, cluster.radius || ucRingRadius(cluster.count));
+
+		var cmpRange = Engine.QueryInterface(ent, IID_RangeOverlayRenderer);
+		if (cmpRange)
+		{
+			cmpRange.ResetRangeOverlays();
+			// RangeOverlay textures resolve relative to art/textures/selection/.
+			cmpRange.AddRangeOverlay(
+				radius,
+				"outline_border.png",
+				"outline_border_mask.png",
+				0.3
+			);
+		}
+
+		var cmpOverlay = Engine.QueryInterface(ent, IID_OverlayRenderer);
+		if (cmpOverlay)
+		{
+			cmpOverlay.Reset();
+			// Keep the badge white for maximum digit readability; the ring
+			// (tinted by owner) already conveys friend/foe. Rendered as a
+			// big, readable square billboard floating above the cluster.
+			var half = 1.8;
+			var size = 3.6;
+			var lift = 4.5;
+			cmpOverlay.AddSprite(
+				ucBadgeFor(cluster.count),
+				{ "x": -half, "y": 0 },
+				{ "x": half, "y": size },
+				{ "x": 0, "y": lift, "z": 0 },
+				"255 255 255 255"
+			);
+		}
+	}
+
+	/**
+	 * Reconcile the client-local marker entities with the cluster list.
+	 *
+	 * Markers are matched to clusters by NEAREST CENTROID (not by array index)
+	 * so a marker keeps tracking the same cluster even when the cluster list
+	 * reorders, and a cluster whose size wobbles around the minimum is not
+	 * torn down and rebuilt every tick (which is what made the badge flicker).
+	 * Hysteresis: a new cluster needs `minCount` units, but an existing marker
+	 * is kept while its cluster stays above a lower bound, so it stops flickering.
+	 */
+	function ucApply(player, clusters, minCount)
 	{
 		var state = this._uc || (this._uc = { "markers": [] });
-		var markers = state.markers;
+		var markers = state.markers; // array of { ent, x, z }
 
-		for (var i = 0; i < clusters.length; ++i)
+		var keepBound = Math.max(2, (minCount || 2) * 0.6);
+		var maxMatchSq = 50 * 50; // a marker may follow its cluster up to this far
+
+		// 1) Match each existing marker to its nearest still-available cluster.
+		var used = {};
+		for (var m = 0; m < markers.length; ++m)
 		{
-			var cluster = clusters[i];
-			var ent = markers[i];
-			if (!ent || !Engine.QueryInterface(ent, IID_Position))
+			var mk = markers[m];
+			if (!mk || !mk.ent || !Engine.QueryInterface(mk.ent, IID_Position))
 			{
-				if (ent)
-					markers[i] = INVALID_ENTITY;
-				ent = Engine.AddLocalEntity("special/unitcluster_marker");
-				markers[i] = ent;
+				if (mk && mk.ent)
+					Engine.DestroyEntity(mk.ent);
+				markers[m] = null;
+				continue;
 			}
 
-			var cmpOwnership = Engine.QueryInterface(ent, IID_Ownership);
-			if (cmpOwnership)
-				cmpOwnership.SetOwner(cluster.owner);
-
-			var cmpPosition = Engine.QueryInterface(ent, IID_Position);
-			if (cmpPosition)
-				cmpPosition.JumpTo(cluster.x, cluster.z);
-
-			var radius = Math.max(3.0, cluster.radius || ucRingRadius(cluster.count));
-
-			var cmpRange = Engine.QueryInterface(ent, IID_RangeOverlayRenderer);
-			if (cmpRange)
+			var bestC = -1, bestD = Infinity;
+			for (var c = 0; c < clusters.length; ++c)
 			{
-				cmpRange.ResetRangeOverlays();
-				// RangeOverlay textures resolve relative to art/textures/selection/.
-				cmpRange.AddRangeOverlay(
-					radius,
-					"outline_border.png",
-					"outline_border_mask.png",
-					0.3
-				);
+				if (used[c])
+					continue;
+				if (clusters[c].count < keepBound)
+					continue;
+				var dx = clusters[c].x - mk.x, dz = clusters[c].z - mk.z;
+				var d = dx * dx + dz * dz;
+				if (d < bestD)
+				{
+					bestD = d;
+					bestC = c;
+				}
 			}
 
-			var cmpOverlay = Engine.QueryInterface(ent, IID_OverlayRenderer);
-			if (cmpOverlay)
+			if (bestC != -1 && bestD <= maxMatchSq)
 			{
-				cmpOverlay.Reset();
-				// Keep the badge white for maximum digit readability; the ring
-				// (tinted by owner) already conveys friend/foe. Rendered as a
-				// big, readable square billboard floating above the cluster.
-				var half = 1.8;
-				var size = 3.6;
-				var lift = 4.5;
-				cmpOverlay.AddSprite(
-					ucBadgeFor(cluster.count),
-					{ "x": -half, "y": 0 },
-					{ "x": half, "y": size },
-					{ "x": 0, "y": lift, "z": 0 },
-					"255 255 255 255"
-				);
+				used[bestC] = true;
+				mk.x = clusters[bestC].x;
+				mk.z = clusters[bestC].z;
+				mk.cluster = clusters[bestC];
+			}
+			else
+			{
+				mk.cluster = null; // no cluster near -> will be removed
 			}
 		}
 
-		for (var j = clusters.length; j < markers.length; ++j)
+		// 2) Create markers for clusters that no marker is tracking yet.
+		for (var c2 = 0; c2 < clusters.length; ++c2)
 		{
-			if (markers[j] && Engine.QueryInterface(markers[j], IID_Position))
-				Engine.DestroyEntity(markers[j]);
-			markers[j] = INVALID_ENTITY;
+			if (used[c2])
+				continue;
+			if (clusters[c2].count < (minCount || 2))
+				continue;
+			markers.push({
+				"ent": Engine.AddLocalEntity("special/unitcluster_marker"),
+				"x": clusters[c2].x,
+				"z": clusters[c2].z,
+				"cluster": clusters[c2]
+			});
 		}
-		markers.length = clusters.length;
+
+		// 3) Drop markers with no cluster, keep the rest, render.
+		var kept = [];
+		for (var m2 = 0; m2 < markers.length; ++m2)
+		{
+			var mk2 = markers[m2];
+			if (mk2 && mk2.cluster && mk2.ent)
+			{
+				kept.push(mk2);
+				// Only touch the renderer when something actually changed, so a
+				// steady cluster is not Reset()+re-added every tick (avoids a
+				// one-frame badge flicker on stable clusters).
+				var cl = mk2.cluster;
+				var key = cl.owner + "|" + cl.count + "|" +
+					cl.x.toFixed(1) + "," + cl.z.toFixed(1) + "|" +
+					cl.radius.toFixed(1);
+				if (mk2.key !== key)
+				{
+					ucRenderMarker(mk2.ent, cl);
+					mk2.key = key;
+				}
+			}
+			else if (mk2 && mk2.ent)
+			{
+				Engine.DestroyEntity(mk2.ent);
+			}
+		}
+		state.markers = kept;
 	}
 
 	function ucClear()
@@ -284,9 +364,9 @@
 			return;
 		var markers = state.markers;
 		for (var i = 0; i < markers.length; ++i)
-			if (markers[i] && Engine.QueryInterface(markers[i], IID_Position))
-				Engine.DestroyEntity(markers[i]);
-		markers.length = 0;
+			if (markers[i] && markers[i].ent && Engine.QueryInterface(markers[i].ent, IID_Position))
+				Engine.DestroyEntity(markers[i].ent);
+		state.markers = [];
 	}
 
 	// Expose to the GUI through the standard gate.
@@ -300,7 +380,7 @@
 		var radius = +(cmd.radius || 8);
 
 		var clusters = show ? ucComputeClusters(player, minCount, radius) : [];
-		ucApply.call(this, player, clusters);
+		ucApply.call(this, player, clusters, minCount);
 	};
 
 	Engine.ReRegisterComponentType(IID_GuiInterface, "GuiInterface", GuiInterface);
