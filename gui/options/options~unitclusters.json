@@ -12,6 +12,13 @@
 				"val": true
 			},
 			{
+				"type": "boolean",
+				"label": "Color ring by combat strength",
+				"tooltip": "Adds a green-to-red ring around each cluster: green means your forces are stronger than this cluster (engage), red means it is stronger than you (be careful).",
+				"config": "unitclusters.strength",
+				"val": true
+			},
+			{
 				"type": "slider",
 				"label": "Minimum cluster size",
 				"tooltip": "Only show a cluster if it has at least this many units.",

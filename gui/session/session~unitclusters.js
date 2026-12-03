@@ -22,7 +22,8 @@ function unitClustersParams()
 	return {
 		"show": unitClustersEnabled(),
 		"minCount": Math.max(2, +Engine.ConfigDB_GetValue("user", "unitclusters.mincount") || 5),
-		"radius": +Engine.ConfigDB_GetValue("user", "unitclusters.radius") || 8
+		"radius": +Engine.ConfigDB_GetValue("user", "unitclusters.radius") || 8,
+		"strength": Engine.ConfigDB_GetValue("user", "unitclusters.strength") != "false"
 	};
 }
 
@@ -47,7 +48,8 @@ init = new Proxy(init, {
 		{
 			if (changes.has("unitclusters.show") ||
 			    changes.has("unitclusters.mincount") ||
-			    changes.has("unitclusters.radius"))
+			    changes.has("unitclusters.radius") ||
+			    changes.has("unitclusters.strength"))
 				unitClustersUpdate();
 		});
 

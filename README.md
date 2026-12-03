@@ -28,6 +28,8 @@ instantly gauge how big an approaching army is — allies or enemies alike.
 - **Per-player** — units are only ever linked across the same owner, so two
   armies clashing on one spot show as two separate rings, each in its own
   player color.
+- **Combat strength ring** — a second ring (green→red) tells you whether
+  your forces beat this cluster: green = engage, red = caution.
 - **Toggles & live options** in the in-game Options page.
 
 ## How it works
@@ -57,11 +59,26 @@ The mod extends the stock `GuiInterface` component and reuses the standard
 | Setting             | Config                  | Range     | Default | Description |
 |---------------------|-------------------------|-----------|---------|-------------|
 | Show unit clusters  | `unitclusters.show`     | on/off    | on  | Master toggle. |
+| Color ring by combat strength | `unitclusters.strength` | on/off | on | Green→red ring: green = your forces beat this cluster, red = it beats you. |
 | Minimum cluster size| `unitclusters.mincount` | 2–50      | 5   | Only show a cluster with at least this many units. |
 | Cluster distance    | `unitclusters.radius`   | 3–40      | 20  | How far apart two units may be and still link into one cluster. |
 
 Defaults are what `options~unitclusters.json` writes on first run; the
 in-code fallbacks (used if the value is missing) are 5 and 8.
+
+## Combat strength (green→red ring)
+
+Unit power = best-attack DPS + 20 % of max hitpoints, summed per cluster.
+The ring color is the advantage ratio:
+
+- **Enemy cluster:** `advantage = my whole army's power / cluster power`
+- **Own cluster:**  `advantage = cluster power / strongest enemy cluster power`
+  (no enemy visible → full green)
+
+`advantage ≥ 1.5` → fully green, `≤ 0.67` → fully red, linear blend between.
+The engine fixes the *ground* ring color to the owner's player color (which
+still tells you friend/foe), so the strength ring is drawn as a tinted sprite
+ring slightly outside the ground ring.
 
 There is also a global hotkey `session.unitclusters.toggle` to turn the feature
 on/off live.
@@ -70,6 +87,7 @@ on/off live.
 
 ```
 mod.json
+art/textures/selection/cluster/ring.png            (strength ring, tinted at runtime)
 art/textures/selection/cluster/number_20.png  ...  number_200.png
 simulation/templates/special/unitcluster_marker.xml
 simulation/components/GuiInterface~unitclusters.js

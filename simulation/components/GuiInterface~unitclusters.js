@@ -57,6 +57,64 @@
 	}
 
 	/**
+	 * Rough combat power of one unit: its best attack DPS plus a share of its
+	 * hitpoints (defensive weight). Deliberately simple — it is used to
+	 * compare clusters against each other, not to predict fights exactly.
+	 */
+	function ucUnitPower(e)
+	{
+		var power = 0;
+
+		var cmpHealth = Engine.QueryInterface(e, IID_Health);
+		if (cmpHealth)
+			power += (cmpHealth.GetMaxHitpoints() || 0) * 0.2;
+
+		var cmpAttack = Engine.QueryInterface(e, IID_Attack);
+		if (cmpAttack)
+		{
+			var bestDps = 0;
+			var types = cmpAttack.GetAttackTypes();
+			for (var t = 0; t < types.length; ++t)
+			{
+				var type = types[t];
+				var atk = cmpAttack.template && cmpAttack.template[type];
+				if (!atk || !atk.Damage)
+					continue;
+				var dmg = (+atk.Damage.Hack || 0) +
+				          (+atk.Damage.Pierce || 0) +
+				          (+atk.Damage.Crush || 0);
+				var interval = Math.max(1, +cmpAttack.GetRepeatTime(type) || 1);
+				var dps = dmg / (interval / 1000);
+				if (dps > bestDps)
+					bestDps = dps;
+			}
+			power += bestDps;
+		}
+		return power;
+	}
+
+	/**
+	 * Advantage ratio -> ring color.
+	 *   advantage >= 1.5  -> fully green  (you are clearly stronger)
+	 *   advantage <= 0.67 -> fully red    (you are clearly weaker)
+	 *   in between        -> linear blend green->red
+	 */
+	function ucAdvantageColor(adv)
+	{
+		var lo = 1 / 1.5, hi = 1.5;
+		var t = (adv - lo) / (hi - lo);
+		if (t < 0)
+			t = 0;
+		else if (t > 1)
+			t = 1;
+		// red (230, 60, 60) -> green (90, 220, 90)
+		var r = Math.round(230 - 140 * t);
+		var g = Math.round(60 + 160 * t);
+		var b = Math.round(60 + 30 * t);
+		return r + " " + g + " " + b;
+	}
+
+	/**
 	 * Compute clusters of units the given player can currently see.
 	 *
 	 * Uses union-find "single-linkage" (chain-linkage) clustering: two units
@@ -76,7 +134,7 @@
 
 		// Collect the fog-gated, visible, military units.
 		var n = 0;
-		var xs = [], zs = [], owners = [];
+		var xs = [], zs = [], owners = [], powers = [];
 		for (var i = 0; i < all.length; ++i)
 		{
 			var e = all[i];
@@ -102,6 +160,7 @@
 			xs[n] = p.x;
 			zs[n] = p.z;
 			owners[n] = owner;
+			powers[n] = ucUnitPower(e);
 			++n;
 		}
 
@@ -169,20 +228,33 @@
 		// Aggregate linked units into clusters. Because linking never crosses
 		// owners, every cluster is single-owner, so we just store that owner.
 		var groups = {};
+		var myArmyPower = 0; // total power of the viewing player's army
 		for (var i3 = 0; i3 < n; ++i3)
 		{
 			var root = find(i3);
 			var c = groups[root] || (groups[root] = {
-				"x": 0, "z": 0, "size": 0, "owner": owners[i3],
+				"x": 0, "z": 0, "size": 0, "owner": owners[i3], "power": 0,
 				"minX": 1e30, "maxX": -1e30, "minZ": 1e30, "maxZ": -1e30
 			});
 			c.x += xs[i3];
 			c.z += zs[i3];
 			c.size += 1;
+			c.power += powers[i3];
 			if (xs[i3] < c.minX) c.minX = xs[i3];
 			if (xs[i3] > c.maxX) c.maxX = xs[i3];
 			if (zs[i3] < c.minZ) c.minZ = zs[i3];
 			if (zs[i3] > c.maxZ) c.maxZ = zs[i3];
+			if (owners[i3] == player)
+				myArmyPower += powers[i3];
+		}
+
+		// Strongest enemy cluster (baseline for coloring our own clusters).
+		var maxEnemyPower = 0;
+		for (var r0 in groups)
+		{
+			var g0 = groups[r0];
+			if (g0.owner != player && g0.size >= minCount && g0.power > maxEnemyPower)
+				maxEnemyPower = g0.power;
 		}
 
 		var out = [];
@@ -197,18 +269,30 @@
 			var halfW = (cc.maxX - cc.minX) / 2;
 			var halfH = (cc.maxZ - cc.minZ) / 2;
 			var spread = Math.sqrt(halfW * halfW + halfH * halfH);
+
+			// Advantage: how the cluster stacks up against the other side.
+			//   enemy cluster -> my whole army vs this cluster
+			//   own cluster   -> this cluster vs the strongest enemy cluster
+			// (no enemy visible => nothing to fear => full advantage)
+			var adv;
+			if (cc.owner == player)
+				adv = maxEnemyPower > 0 ? cc.power / maxEnemyPower : 1.5;
+			else
+				adv = cc.power > 0 ? myArmyPower / cc.power : 0;
+
 			out.push({
 				"x": cc.x / cc.size, "z": cc.z / cc.size, "count": cc.size,
-				"owner": cc.owner, "radius": spread + 1.5
+				"owner": cc.owner, "radius": spread + 1.5, "adv": adv
 			});
 		}
 		return out;
 	}
 
 	/**
-	 * Render one marker entity (owner, position, ring, badge) from a cluster.
+	 * Render one marker entity (owner, position, rings, badge) from a cluster.
+	 * `strength` enables the green->red combat-strength ring.
 	 */
-	function ucRenderMarker(ent, cluster)
+	function ucRenderMarker(ent, cluster, strength)
 	{
 		var cmpOwnership = Engine.QueryInterface(ent, IID_Ownership);
 		if (cmpOwnership)
@@ -225,6 +309,8 @@
 		{
 			cmpRange.ResetRangeOverlays();
 			// RangeOverlay textures resolve relative to art/textures/selection/.
+			// (Its color is fixed by the engine to the owner's player color —
+			// that is what tells you friend vs foe.)
 			cmpRange.AddRangeOverlay(
 				radius,
 				"outline_border.png",
@@ -237,9 +323,23 @@
 		if (cmpOverlay)
 		{
 			cmpOverlay.Reset();
-			// Keep the badge white for maximum digit readability; the ring
-			// (tinted by owner) already conveys friend/foe. Rendered as a
-			// big, readable square billboard floating above the cluster.
+
+			// Combat-strength ring: green = you are stronger than this cluster,
+			// red = it is stronger than you. AddSprite tints with the given
+			// color, so a white ring texture + advantage color gives the effect.
+			if (strength)
+			{
+				var rHalf = radius * 1.05;
+				cmpOverlay.AddSprite(
+					"art/textures/selection/cluster/ring.png",
+					{ "x": -rHalf, "y": 0 },
+					{ "x": rHalf, "y": 2 * rHalf },
+					{ "x": 0, "y": 0.15, "z": 0 },
+					ucAdvantageColor(cluster.adv || 1)
+				);
+			}
+
+			// Count badge: kept white for maximum digit readability.
 			var half = 1.8;
 			var size = 3.6;
 			var lift = 4.5;
@@ -263,7 +363,7 @@
 	 * Hysteresis: a new cluster needs `minCount` units, but an existing marker
 	 * is kept while its cluster stays above a lower bound, so it stops flickering.
 	 */
-	function ucApply(player, clusters, minCount)
+	function ucApply(player, clusters, minCount, strength)
 	{
 		var state = this._uc || (this._uc = { "markers": [] });
 		var markers = state.markers; // array of { ent, x, z }
@@ -340,12 +440,12 @@
 				// steady cluster is not Reset()+re-added every tick (avoids a
 				// one-frame badge flicker on stable clusters).
 				var cl = mk2.cluster;
-				var key = cl.owner + "|" + cl.count + "|" +
+				var key = (strength ? 1 : 0) + "|" + cl.owner + "|" + cl.count + "|" +
 					cl.x.toFixed(1) + "," + cl.z.toFixed(1) + "|" +
-					cl.radius.toFixed(1);
+					cl.radius.toFixed(1) + "|" + (cl.adv || 0).toFixed(2);
 				if (mk2.key !== key)
 				{
-					ucRenderMarker(mk2.ent, cl);
+					ucRenderMarker(mk2.ent, cl, strength);
 					mk2.key = key;
 				}
 			}
@@ -378,9 +478,10 @@
 		var show = cmd.show !== false;
 		var minCount = Math.max(2, +(cmd.minCount || 5));
 		var radius = +(cmd.radius || 8);
+		var strength = cmd.strength !== false;
 
 		var clusters = show ? ucComputeClusters(player, minCount, radius) : [];
-		ucApply.call(this, player, clusters, minCount);
+		ucApply.call(this, player, clusters, minCount, strength);
 	};
 
 	Engine.ReRegisterComponentType(IID_GuiInterface, "GuiInterface", GuiInterface);
