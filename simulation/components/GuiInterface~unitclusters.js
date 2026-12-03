@@ -107,11 +107,12 @@
 			t = 0;
 		else if (t > 1)
 			t = 1;
-		// red (230, 60, 60) -> green (90, 220, 90)
+		// red (230, 60, 60) -> green (90, 220, 90). Four components (RGBA) —
+		// AddSprite expects the full "r g b a" color string.
 		var r = Math.round(230 - 140 * t);
 		var g = Math.round(60 + 160 * t);
 		var b = Math.round(60 + 30 * t);
-		return r + " " + g + " " + b;
+		return r + " " + g + " " + b + " 255";
 	}
 
 	/**
@@ -325,11 +326,11 @@
 			cmpOverlay.Reset();
 
 			// Combat-strength ring: green = you are stronger than this cluster,
-			// red = it is stronger than you. AddSprite tints with the given
-			// color, so a white ring texture + advantage color gives the effect.
+			// red = it is stronger than you. Drawn clearly OUTSIDE the owner-color
+			// ground ring so the two never blend together.
 			if (strength)
 			{
-				var rHalf = radius * 1.05;
+				var rHalf = radius * 1.15;
 				cmpOverlay.AddSprite(
 					"art/textures/selection/cluster/ring.png",
 					{ "x": -rHalf, "y": 0 },
@@ -339,10 +340,21 @@
 				);
 			}
 
-			// Count badge: kept white for maximum digit readability.
+			// Count badge, framed by a strength-colored border (drawn first so
+			// the badge sits on top): the number is always white and readable.
 			var half = 1.8;
 			var size = 3.6;
 			var lift = 4.5;
+			if (strength)
+			{
+				cmpOverlay.AddSprite(
+					"art/textures/selection/cluster/disc.png",
+					{ "x": -2.2, "y": -0.4 },
+					{ "x": 2.2, "y": 4.0 },
+					{ "x": 0, "y": lift, "z": 0 },
+					ucAdvantageColor(cluster.adv || 1)
+				);
+			}
 			cmpOverlay.AddSprite(
 				ucBadgeFor(cluster.count),
 				{ "x": -half, "y": 0 },
