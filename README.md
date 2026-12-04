@@ -28,8 +28,9 @@ instantly gauge how big an approaching army is — allies or enemies alike.
 - **Per-player** — units are only ever linked across the same owner, so two
   armies clashing on one spot show as two separate rings, each in its own
   player color.
-- **Combat strength** — the badge is framed green→red so you can tell
-  whether your forces beat this cluster: green = engage, red = caution.
+- **Combat strength** — the badge is framed on a red–white–green scale so
+  you can tell at a glance: white = even, green = your side is stronger,
+  red = the cluster is stronger.
 - **Toggles & live options** in the in-game Options page.
 
 ## How it works
@@ -59,23 +60,29 @@ The mod extends the stock `GuiInterface` component and reuses the standard
 | Setting             | Config                  | Range     | Default | Description |
 |---------------------|-------------------------|-----------|---------|-------------|
 | Show unit clusters  | `unitclusters.show`     | on/off    | on  | Master toggle. |
-| Color badge by combat strength | `unitclusters.strength` | on/off | on | Green→red badge frame: green = your forces beat this cluster, red = it beats you. |
+| Color badge by combat strength | `unitclusters.strength` | on/off | on | Red–white–green badge frame: white = even, green = you are stronger, red = the cluster is stronger. |
 | Minimum cluster size| `unitclusters.mincount` | 2–50      | 5   | Only show a cluster with at least this many units. |
 | Cluster distance    | `unitclusters.radius`   | 3–40      | 20  | How far apart two units may be and still link into one cluster. |
 
 Defaults are what `options~unitclusters.json` writes on first run; the
 in-code fallbacks (used if the value is missing) are 5 and 8.
 
-## Combat strength (green→red badge frame)
+## Combat strength (red ↔ white ↔ green badge frame)
 
 Unit power = best-attack DPS + 20 % of max hitpoints, summed per cluster.
-The badge-frame color is the advantage ratio:
+The badge frame uses a **diverging** scale — white is the benchmark where
+both sides are evenly matched:
 
 - **Enemy cluster:** `advantage = my whole army's power / cluster power`
 - **Own cluster:**  `advantage = cluster power / strongest enemy cluster power`
-  (no enemy visible → full green)
+  (no enemy visible → no benchmark → white)
 
-`advantage ≥ 1.5` → fully green, `≤ 0.67` → fully red, linear blend between.
+- `advantage = 1` → **white** (even — your forces are the benchmark)
+- `advantage > 1` → **green**: the deeper, the stronger your side is
+  (2× stronger → full green)
+- `advantage < 1` → **red**: the deeper, the stronger the enemy cluster is
+  (2× stronger than you → full red)
+
 The *ground* ring color is fixed by the engine to the owner's player color
 (which still tells you friend/foe); the strength signal is carried by the
 tinted disc behind the count badge.

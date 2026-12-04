@@ -94,24 +94,42 @@
 	}
 
 	/**
-	 * Advantage ratio -> badge-frame color.
-	 *   advantage >= 1.5  -> fully green  (you are clearly stronger)
-	 *   advantage <= 0.67 -> fully red    (you are clearly weaker)
-	 *   in between        -> linear blend green->red
+	 * Advantage ratio -> badge-frame color (diverging red <-> white <-> green).
+	 *
+	 * White is the benchmark: enemy and your forces are evenly matched
+	 * (advantage = 1). From there:
+	 *   advantage < 1  -> red,   the stronger the enemy, the deeper the red
+	 *   advantage > 1  -> green, the stronger your side, the deeper the green
+	 *
+	 * Symmetric on the ratio: 2x your strength -> full green, half your
+	 * strength -> full red, linear in between (so "2x worse" is just as red
+	 * as "2x better" is green).
 	 */
 	function ucAdvantageColor(adv)
 	{
-		var lo = 1 / 1.5, hi = 1.5;
-		var t = (adv - lo) / (hi - lo);
-		if (t < 0)
-			t = 0;
-		else if (t > 1)
+		adv = +adv;
+		if (!(adv > 0))
+			adv = 0.5; // nothing to measure -> treat as 2x weaker
+		// Four components (RGBA) — AddSprite expects the full "r g b a" string.
+		var white = [255, 255, 255];
+		var red = [220, 45, 45];
+		var green = [45, 195, 45];
+		var t, target;
+		if (adv >= 1)
+		{
+			target = green;
+			t = adv - 1; // 1 -> white, 2 -> full green
+		}
+		else
+		{
+			target = red;
+			t = (1 - adv) / 0.5; // 1 -> white, 0.5 -> full red
+		}
+		if (t > 1)
 			t = 1;
-		// red (230, 60, 60) -> green (90, 220, 90). Four components (RGBA) —
-		// AddSprite expects the full "r g b a" color string.
-		var r = Math.round(230 - 140 * t);
-		var g = Math.round(60 + 160 * t);
-		var b = Math.round(60 + 30 * t);
+		var r = Math.round(white[0] + (target[0] - white[0]) * t);
+		var g = Math.round(white[1] + (target[1] - white[1]) * t);
+		var b = Math.round(white[2] + (target[2] - white[2]) * t);
 		return r + " " + g + " " + b + " 255";
 	}
 
@@ -274,10 +292,10 @@
 			// Advantage: how the cluster stacks up against the other side.
 			//   enemy cluster -> my whole army vs this cluster
 			//   own cluster   -> this cluster vs the strongest enemy cluster
-			// (no enemy visible => nothing to fear => full advantage)
+			// (no enemy visible => no benchmark => even, i.e. white)
 			var adv;
 			if (cc.owner == player)
-				adv = maxEnemyPower > 0 ? cc.power / maxEnemyPower : 1.5;
+				adv = maxEnemyPower > 0 ? cc.power / maxEnemyPower : 1;
 			else
 				adv = cc.power > 0 ? myArmyPower / cc.power : 0;
 

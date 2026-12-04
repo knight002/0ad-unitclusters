@@ -14,7 +14,7 @@
 			{
 				"type": "boolean",
 				"label": "Color badge by combat strength",
-				"tooltip": "Colors the badge around the unit count green to red: green means your forces are stronger than this cluster (engage), red means it is stronger than you (be careful).",
+				"tooltip": "Colors the badge frame red, white or green: white means you and the cluster are evenly matched, green means your forces are stronger (the deeper, the more so), red means the cluster is stronger than you (the deeper, the more so).",
 				"config": "unitclusters.strength",
 				"val": true
 			},
