@@ -278,26 +278,25 @@
 				myClusters.push(g0);
 		}
 
-		function nearestCluster(list, x, z, maxDistSq)
+		// Total power of ALL my clusters within `maxDistSq` of (x, z) —
+		// everything that could walk into the fight, not just the closest.
+		function clusterPowerInRange(list, x, z, maxDistSq)
 		{
-			var best = null, bestSq = Infinity;
+			var found = false, power = 0;
 			for (var i4 = 0; i4 < list.length; ++i4)
 			{
 				var dx = list[i4].x / list[i4].size - x;
 				var dz = list[i4].z / list[i4].size - z;
 				var sq = dx * dx + dz * dz;
-				// Clusters farther than the cap are not "the force that
+				// Clusters beyond the cap are not part of "the force that
 				// would walk into the fight" — ignore them (no cross-map
 				// comparisons).
 				if (maxDistSq != null && sq > maxDistSq)
 					continue;
-				if (sq < bestSq)
-				{
-					bestSq = sq;
-					best = list[i4];
-				}
+				found = true;
+				power += list[i4].power;
 			}
-			return best;
+			return { "found": found, "power": power };
 		}
 
 		var out = [];
@@ -315,8 +314,8 @@
 
 			// Advantage for the badge color.
 			//   own cluster   -> always white (it's mine, nothing to decide)
-			//   enemy cluster -> my NEAREST cluster within 5x the cluster
-			//                    size, vs this cluster
+			//   enemy cluster -> ALL my clusters within 5x the cluster size
+			//                    (summed) vs this cluster
 			//   (no own cluster in view at all -> whole army; own clusters
 			//    exist but all beyond the cap -> white, no local benchmark —
 			//    comparing across the map is meaningless)
@@ -325,9 +324,11 @@
 			{
 				var cx = cc.x / cc.size, cz = cc.z / cc.size;
 				var cap = myClusters.length ? 5 * Math.max(spread + 1.5, 3) : null;
-				var mine = nearestCluster(myClusters, cx, cz, cap != null ? cap * cap : null);
-				if (mine)
-					adv = mine.power > 0 ? mine.power / cc.power : 0;
+				var inRange = clusterPowerInRange(
+					myClusters, cx, cz, cap != null ? cap * cap : null
+				);
+				if (inRange.found)
+					adv = inRange.power > 0 ? inRange.power / cc.power : 0;
 				else if (myClusters.length == 0)
 					adv = myArmyPower / cc.power; // no cluster in view: whole army
 			}
