@@ -13,8 +13,8 @@
 			},
 			{
 				"type": "boolean",
-				"label": "Color ring by combat strength",
-				"tooltip": "Adds a green-to-red ring around each cluster: green means your forces are stronger than this cluster (engage), red means it is stronger than you (be careful).",
+				"label": "Color badge by combat strength",
+				"tooltip": "Colors the badge around the unit count green to red: green means your forces are stronger than this cluster (engage), red means it is stronger than you (be careful).",
 				"config": "unitclusters.strength",
 				"val": true
 			},

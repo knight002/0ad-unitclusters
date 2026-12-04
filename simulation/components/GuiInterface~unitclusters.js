@@ -94,7 +94,7 @@
 	}
 
 	/**
-	 * Advantage ratio -> ring color.
+	 * Advantage ratio -> badge-frame color.
 	 *   advantage >= 1.5  -> fully green  (you are clearly stronger)
 	 *   advantage <= 0.67 -> fully red    (you are clearly weaker)
 	 *   in between        -> linear blend green->red
@@ -290,8 +290,8 @@
 	}
 
 	/**
-	 * Render one marker entity (owner, position, rings, badge) from a cluster.
-	 * `strength` enables the green->red combat-strength ring.
+	 * Render one marker entity (owner, position, ground ring, badge) from a
+	 * cluster. `strength` colors the badge frame green->red by combat power.
 	 */
 	function ucRenderMarker(ent, cluster, strength)
 	{
@@ -325,23 +325,9 @@
 		{
 			cmpOverlay.Reset();
 
-			// Combat-strength ring: green = you are stronger than this cluster,
-			// red = it is stronger than you. Drawn clearly OUTSIDE the owner-color
-			// ground ring so the two never blend together.
-			if (strength)
-			{
-				var rHalf = radius * 1.15;
-				cmpOverlay.AddSprite(
-					"art/textures/selection/cluster/ring.png",
-					{ "x": -rHalf, "y": 0 },
-					{ "x": rHalf, "y": 2 * rHalf },
-					{ "x": 0, "y": 0.15, "z": 0 },
-					ucAdvantageColor(cluster.adv || 1)
-				);
-			}
-
-			// Count badge, framed by a strength-colored border (drawn first so
-			// the badge sits on top): the number is always white and readable.
+			// Count badge, framed by a strength-colored disc (green = you beat
+			// this cluster, red = it beats you). The disc is drawn first so the
+			// number sits on top; the number is always white and readable.
 			var half = 1.8;
 			var size = 3.6;
 			var lift = 4.5;
