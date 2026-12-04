@@ -24,13 +24,23 @@
 
 	function ucBadgeFor(count)
 	{
-		// Round the count DOWN to the nearest badge (understates slightly):
-		// 25 -> 20, 30 -> 30, 39 -> 30, 117 -> 110. Clamp to 20..200.
-		var best = Math.floor(count / badgeStep) * badgeStep;
-		if (best < badgeMin)
-			best = badgeMin;
-		if (best > badgeMax)
-			best = badgeMax;
+		// Available badges: 10, 15, then 20..200 in steps of 10. Pick the
+		// CLOSEST one so small squads read as their true size (8 -> 10,
+		// 13 -> 15, 18 -> 20). The 20+ series keeps the old "round DOWN to
+		// the nearest 10" behavior: 25 -> 20, 117 -> 110.
+		var best;
+		if (count <= 12)
+			best = 10;
+		else if (count <= 17)
+			best = 15;
+		else
+		{
+			best = Math.floor(count / badgeStep) * badgeStep;
+			if (best < badgeMin)
+				best = badgeMin;
+			if (best > badgeMax)
+				best = badgeMax;
+		}
 		return badgeBase + best + ".png";
 	}
 

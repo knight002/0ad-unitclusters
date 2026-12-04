@@ -18,8 +18,8 @@ instantly gauge how big an approaching army is — allies or enemies alike.
 - **Cluster ring** — a ground ring that truly encapsulates every unit in the
   group (sized from the group's actual spread, not a count guess).
 - **Count badge** — a large billboard above the cluster showing the size.
-  Values are 20→200 in steps of 10 and the count is **rounded down** to the
-  nearest 10 (e.g. 117 → 110, 25 → 20).
+  Badges exist for **10, 15, then 20→200 in steps of 10**; the closest one
+  is picked (8 → 10, 13 → 15, 18 → 20, 117 → 110).
 - **Fog-of-war correct** — only units the local player can actually *see* are
   clustered; true positions of fogged units are never sent to the client.
 - **Multiplayer-safe** — markers are *client-local* entities (the same mechanism
@@ -102,6 +102,7 @@ on/off live.
 ```
 mod.json
 art/textures/selection/cluster/disc.png             (badge frame, tinted at runtime)
+art/textures/selection/cluster/number_10.png, number_15.png
 art/textures/selection/cluster/number_20.png  ...  number_200.png
 simulation/templates/special/unitcluster_marker.xml
 simulation/components/GuiInterface~unitclusters.js
