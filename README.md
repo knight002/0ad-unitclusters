@@ -28,9 +28,10 @@ instantly gauge how big an approaching army is — allies or enemies alike.
 - **Per-player** — units are only ever linked across the same owner, so two
   armies clashing on one spot show as two separate rings, each in its own
   player color.
-- **Combat strength** — the badge is framed on a red–white–green scale so
-  you can tell at a glance: white = even, green = your side is stronger,
-  red = the cluster is stronger.
+- **Combat strength** — *enemy* badges are framed on a red–white–green scale
+  (white = even, green = your side is stronger, red = they are stronger), so
+  you can tell at a glance whether to engage or back off. Your own badges
+  stay white.
 - **Toggles & live options** in the in-game Options page.
 
 ## How it works
@@ -60,7 +61,7 @@ The mod extends the stock `GuiInterface` component and reuses the standard
 | Setting             | Config                  | Range     | Default | Description |
 |---------------------|-------------------------|-----------|---------|-------------|
 | Show unit clusters  | `unitclusters.show`     | on/off    | on  | Master toggle. |
-| Color badge by combat strength | `unitclusters.strength` | on/off | on | Red–white–green badge frame: white = even, green = you are stronger, red = the cluster is stronger. |
+| Color enemy badge by combat strength | `unitclusters.strength` | on/off | on | Enemy badges: red–white–green vs your nearest cluster (white = even, green = you are stronger, red = they are). Your own badges stay white. |
 | Minimum cluster size| `unitclusters.mincount` | 2–50      | 5   | Only show a cluster with at least this many units. |
 | Cluster distance    | `unitclusters.radius`   | 3–40      | 20  | How far apart two units may be and still link into one cluster. |
 
@@ -70,12 +71,15 @@ in-code fallbacks (used if the value is missing) are 5 and 8.
 ## Combat strength (red ↔ white ↔ green badge frame)
 
 Unit power = best-attack DPS + 20 % of max hitpoints, summed per cluster.
+The comparison is **cluster vs its nearest opposing cluster** — the units
+that would actually walk into the fight, not your whole army:
+
+- **Enemy cluster:** `advantage = my nearest cluster's power / its power`
+  (no own cluster in view → your whole army)
+- **Own cluster:**  always **white** (it's your own units — nothing to decide)
+
 The badge frame uses a **diverging** scale — white is the benchmark where
 both sides are evenly matched:
-
-- **Enemy cluster:** `advantage = my whole army's power / cluster power`
-- **Own cluster:**  `advantage = cluster power / strongest enemy cluster power`
-  (no enemy visible → no benchmark → white)
 
 - `advantage = 1` → **white** (even — your forces are the benchmark)
 - `advantage > 1` → **green**: the deeper, the stronger your side is

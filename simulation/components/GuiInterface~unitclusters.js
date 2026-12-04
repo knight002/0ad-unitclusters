@@ -267,13 +267,32 @@
 				myArmyPower += powers[i3];
 		}
 
-		// Strongest enemy cluster (baseline for coloring our own clusters).
-		var maxEnemyPower = 0;
+		// My display clusters — the benchmark for coloring ENEMY clusters:
+		// an enemy badge compares against my NEAREST cluster (the units that
+		// would actually walk into the fight), not the whole army.
+		var myClusters = [];
 		for (var r0 in groups)
 		{
 			var g0 = groups[r0];
-			if (g0.owner != player && g0.size >= minCount && g0.power > maxEnemyPower)
-				maxEnemyPower = g0.power;
+			if (g0.size >= minCount && g0.owner == player)
+				myClusters.push(g0);
+		}
+
+		function nearestCluster(list, x, z)
+		{
+			var best = null, bestSq = Infinity;
+			for (var i4 = 0; i4 < list.length; ++i4)
+			{
+				var dx = list[i4].x / list[i4].size - x;
+				var dz = list[i4].z / list[i4].size - z;
+				var sq = dx * dx + dz * dz;
+				if (sq < bestSq)
+				{
+					bestSq = sq;
+					best = list[i4];
+				}
+			}
+			return best;
 		}
 
 		var out = [];
@@ -289,15 +308,18 @@
 			var halfH = (cc.maxZ - cc.minZ) / 2;
 			var spread = Math.sqrt(halfW * halfW + halfH * halfH);
 
-			// Advantage: how the cluster stacks up against the other side.
-			//   enemy cluster -> my whole army vs this cluster
-			//   own cluster   -> this cluster vs the strongest enemy cluster
-			// (no enemy visible => no benchmark => even, i.e. white)
-			var adv;
-			if (cc.owner == player)
-				adv = maxEnemyPower > 0 ? cc.power / maxEnemyPower : 1;
-			else
-				adv = cc.power > 0 ? myArmyPower / cc.power : 0;
+			// Advantage for the badge color.
+			//   own cluster   -> always white (it's mine, nothing to decide)
+			//   enemy cluster -> my nearest cluster vs this cluster
+			//                    (no own cluster in view -> whole army)
+			var adv = 1;
+			if (cc.owner != player)
+			{
+				var mine = nearestCluster(myClusters, cc.x / cc.size, cc.z / cc.size);
+				var myPow = mine ? mine.power : myArmyPower;
+				if (cc.power > 0)
+					adv = myPow / cc.power;
+			}
 
 			out.push({
 				"x": cc.x / cc.size, "z": cc.z / cc.size, "count": cc.size,

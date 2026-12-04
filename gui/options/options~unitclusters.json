@@ -13,8 +13,8 @@
 			},
 			{
 				"type": "boolean",
-				"label": "Color badge by combat strength",
-				"tooltip": "Colors the badge frame red, white or green: white means you and the cluster are evenly matched, green means your forces are stronger (the deeper, the more so), red means the cluster is stronger than you (the deeper, the more so).",
+				"label": "Color enemy badge by combat strength",
+				"tooltip": "Colors ENEMY badges red, white or green by comparing them to your nearest cluster: white means they are evenly matched, green means your side is stronger (the deeper, the more so), red means the enemy cluster is stronger (the deeper, the more so). Your own clusters are always white.",
 				"config": "unitclusters.strength",
 				"val": true
 			},
