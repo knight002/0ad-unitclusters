@@ -74,8 +74,11 @@ Unit power = best-attack DPS + 20 % of max hitpoints, summed per cluster.
 The comparison is **cluster vs its nearest opposing cluster** — the units
 that would actually walk into the fight, not your whole army:
 
-- **Enemy cluster:** `advantage = my nearest cluster's power / its power`
-  (no own cluster in view → your whole army)
+- **Enemy cluster:** `advantage = my nearest cluster's power / its power` —
+  only clusters within **5× the cluster size** count as "the force that
+  would walk into the fight" (no cross-map comparisons). No own cluster in
+  view at all → your whole army; own clusters exist but all beyond the cap
+  → white (no local benchmark).
 - **Own cluster:**  always **white** (it's your own units — nothing to decide)
 
 The badge frame uses a **diverging** scale — white is the benchmark where

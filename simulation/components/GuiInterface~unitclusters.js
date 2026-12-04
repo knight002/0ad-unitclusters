@@ -278,7 +278,7 @@
 				myClusters.push(g0);
 		}
 
-		function nearestCluster(list, x, z)
+		function nearestCluster(list, x, z, maxDistSq)
 		{
 			var best = null, bestSq = Infinity;
 			for (var i4 = 0; i4 < list.length; ++i4)
@@ -286,6 +286,11 @@
 				var dx = list[i4].x / list[i4].size - x;
 				var dz = list[i4].z / list[i4].size - z;
 				var sq = dx * dx + dz * dz;
+				// Clusters farther than the cap are not "the force that
+				// would walk into the fight" — ignore them (no cross-map
+				// comparisons).
+				if (maxDistSq != null && sq > maxDistSq)
+					continue;
 				if (sq < bestSq)
 				{
 					bestSq = sq;
@@ -310,15 +315,21 @@
 
 			// Advantage for the badge color.
 			//   own cluster   -> always white (it's mine, nothing to decide)
-			//   enemy cluster -> my nearest cluster vs this cluster
-			//                    (no own cluster in view -> whole army)
+			//   enemy cluster -> my NEAREST cluster within 5x the cluster
+			//                    size, vs this cluster
+			//   (no own cluster in view at all -> whole army; own clusters
+			//    exist but all beyond the cap -> white, no local benchmark —
+			//    comparing across the map is meaningless)
 			var adv = 1;
-			if (cc.owner != player)
+			if (cc.owner != player && cc.power > 0)
 			{
-				var mine = nearestCluster(myClusters, cc.x / cc.size, cc.z / cc.size);
-				var myPow = mine ? mine.power : myArmyPower;
-				if (cc.power > 0)
-					adv = myPow / cc.power;
+				var cx = cc.x / cc.size, cz = cc.z / cc.size;
+				var cap = myClusters.length ? 5 * Math.max(spread + 1.5, 3) : null;
+				var mine = nearestCluster(myClusters, cx, cz, cap != null ? cap * cap : null);
+				if (mine)
+					adv = mine.power > 0 ? mine.power / cc.power : 0;
+				else if (myClusters.length == 0)
+					adv = myArmyPower / cc.power; // no cluster in view: whole army
 			}
 
 			out.push({
